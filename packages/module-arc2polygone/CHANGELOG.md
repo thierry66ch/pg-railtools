@@ -74,12 +74,12 @@ La base fonctionnelle de la v0.1 est complète (calcul, UI, dessin, bibliothèqu
 - **Dessin** : les rayons-vecteurs (et la cotation de α) sont désormais tronqués à ~2·Lm
   sous l'enveloppe au lieu d'aller jusqu'au centre O (à ~Ra), qui rendait la mise en page
   inexploitable. Dessin nettement plus compact.
-- **Type 3** : représentation corrigée — chaque élément a ses **deux extrémités creuses**
-  (encoches concaves de rayon B/2), l'articulation se faisant autour d'un pin commun
-  dessiné à chaque pivot (conforme au croquis), au lieu d'un profil en « stade » convexe.
-  Rendu comme **une bande unique évidée** aux sockets (cercles B/2 en `fillRule="evenodd"`) :
-  des éléments remplis qui se chevauchent ne pouvaient pas laisser voir les encoches (le
-  voisin les remplissait) ; l'évidement sépare visuellement les éléments et loge chaque pin.
+- **Type 3** : représentation refaite conformément à l'attente — **un élément** (bar Lm×B,
+  extrémité **convexe** d'un côté, **concave** de l'autre) **copié par rotation** de k·α
+  autour de O ; la convexité de chaque élément s'emboîte dans la concavité du suivant
+  (rotule). C'est le modèle d'origine du CDC, cohérent avec le calcul (Ri/Re/débords).
+  Rotule = **anneau rouge fin** sans remplissage à chaque pivot. Les **traits d'axe** des 4
+  rayons sont désormais au **premier plan** (au-dessus des éléments).
 - **Exports PDF / Markdown** : les données de base (type, Ra, B, Lm, β, jeu) et les
   résultats sont désormais placés **avant** le dessin, avec un **saut de page avant le
   dessin**. Les données de base, auparavant absentes, sont incluses.

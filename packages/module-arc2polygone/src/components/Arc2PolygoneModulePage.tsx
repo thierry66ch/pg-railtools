@@ -264,33 +264,12 @@ export function Arc2PolygoneModulePage() {
           />
         ))}
 
-        {/* Les 4 rayons caractéristiques en trait d'axe, aux couleurs imposées. */}
-        {g.radiusArcs.map((arc) => (
-          <g key={arc.name}>
-            <polyline
-              points={arc.points}
-              fill="none"
-              {...lineStyleToSvgProps({ kind: 'centerline', color: arc.color, widthMm: 0.25 })}
-            />
-            <text
-              x={arc.labelPoint.x + 2}
-              y={arc.labelPoint.y}
-              fontSize={sizing.textSizeMm}
-              fill={arc.color}
-              fontFamily="Arial, Helvetica, sans-serif"
-              dominantBaseline="middle"
-            >
-              {arc.name}
-            </text>
-          </g>
-        ))}
-
-        {/* Contours réels des éléments (type 3 : bande évidée aux sockets, règle evenodd). */}
+        {/* Contours réels des éléments (type 3 : élément convexe/concave copié par rotation). */}
         {g.elementPaths.map((d, i) => (
-          <path key={`el${i}`} d={d} fill="#dbe7f3" fillOpacity={0.85} fillRule="evenodd" stroke="#33536e" strokeWidth={0.4} />
+          <path key={`el${i}`} d={d} fill="#dbe7f3" fillOpacity={0.85} stroke="#33536e" strokeWidth={0.4} />
         ))}
 
-        {/* Type 3 : pins de rotule (cercle B/2) à chaque pivot + point central. */}
+        {/* Type 3 : rotule = anneau rouge fin (sans remplissage) + point central, à chaque pivot. */}
         {g.pinRadiusMm !== undefined &&
           g.pivots.map((p, i) => (
             <g key={`pin${i}`}>
@@ -298,10 +277,10 @@ export function Arc2PolygoneModulePage() {
                 cx={p.x}
                 cy={p.y}
                 r={g.pinRadiusMm}
-                fill="#f0d2d2"
-                {...lineStyleToSvgProps({ kind: 'solid', color: RADIUS_COLORS.Rm, widthMm: 0.3 })}
+                fill="none"
+                {...lineStyleToSvgProps({ kind: 'solid', color: RADIUS_COLORS.Rm, widthMm: 0.18 })}
               />
-              <circle cx={p.x} cy={p.y} r={0.8} fill={RADIUS_COLORS.Rm} />
+              <circle cx={p.x} cy={p.y} r={0.7} fill={RADIUS_COLORS.Rm} />
             </g>
           ))}
         {g.rotuleLabel && (
@@ -388,6 +367,27 @@ export function Arc2PolygoneModulePage() {
             label={`${t(`drawing.${o.key}`)} ${formatLen(overhangValue[o.key])}`}
             sizing={sizing}
           />
+        ))}
+
+        {/* Les 4 rayons caractéristiques en trait d'axe, aux couleurs imposées — au PREMIER PLAN. */}
+        {g.radiusArcs.map((arc) => (
+          <g key={arc.name}>
+            <polyline
+              points={arc.points}
+              fill="none"
+              {...lineStyleToSvgProps({ kind: 'centerline', color: arc.color, widthMm: 0.25 })}
+            />
+            <text
+              x={arc.labelPoint.x + 2}
+              y={arc.labelPoint.y}
+              fontSize={sizing.textSizeMm}
+              fill={arc.color}
+              fontFamily="Arial, Helvetica, sans-serif"
+              dominantBaseline="middle"
+            >
+              {arc.name}
+            </text>
+          </g>
         ))}
 
         <ScaleBar
