@@ -15,11 +15,13 @@ import {
   ProjectManager,
   ResultPageLayout,
   ScaleBar,
+  exportTemplateToPdf,
   getPreferredDrawingScale,
   lineStyleToSvgProps,
   suggestDimensionSizing,
   updateProject,
   type DrawingScale,
+  type PdfPageFormat,
   type Point,
   type Project,
   type ResultData,
@@ -95,6 +97,7 @@ export function Arc2PolygoneModulePage() {
   const [showOverhangCotes, setShowOverhangCotes] = useState(false);
   const [modelOrigin, setModelOrigin] = useState<Arc2PolyModelOrigin | undefined>();
   const [drawingScale, setDrawingScale] = useState<DrawingScale>(DEFAULT_DRAWING_SCALE);
+  const [gabaritFormat, setGabaritFormat] = useState<PdfPageFormat>('a4-portrait');
   const [activeProjectId, setActiveProjectId] = useState<string | undefined>();
   const [activeProjectName, setActiveProjectName] = useState<string | undefined>();
   const [projectListVersion, setProjectListVersion] = useState(0);
@@ -103,6 +106,7 @@ export function Arc2PolygoneModulePage() {
   // celui du navigateur, ce qui provoquerait un mismatch d'hydratation sur les points SVG.
   const [mounted, setMounted] = useState(false);
   const svgRef = useRef<SVGSVGElement>(null);
+  const gabaritRef = useRef<SVGSVGElement>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -226,6 +230,17 @@ export function Arc2PolygoneModulePage() {
     setLm(entry.Lm);
     setJ(entry.jeu);
     setModelOrigin({ id: entry.id, name: entry.name });
+  }
+
+  async function handleGabarit() {
+    if (!gabaritRef.current) return;
+    await exportTemplateToPdf(gabaritRef.current, {
+      filename: `arc2poly-gabarit-t1-ra${Math.round(Ra)}.pdf`,
+      format: gabaritFormat,
+      title: t('gabarit.title'),
+      controlLabel: t('gabarit.controlLabel'),
+      tileLabel: (r, c, rows, cols) => t('gabarit.tile', { r, c, rows, cols }),
+    });
   }
 
   /** Toute édition manuelle d'une dimension de support détache le projet du modèle inséré. */
@@ -409,6 +424,77 @@ export function Arc2PolygoneModulePage() {
     );
   }
 
+  /**
+   * Gabarit de coupe type 1 à l'échelle 1:1 : le trapèze complet (Li, Lm, Le, B, angle de
+   * coupe), coté, dans un SVG caché (1 unité = 1 mm réel) que `exportTemplateToPdf` pave et
+   * imprime sans mise à l'échelle.
+   */
+  function renderGabarit(Li: number, Le: number, coupeDeg: number): ReactNode {
+    const sizing = suggestDimensionSizing();
+    const hLe = Le / 2;
+    const hLi = Li / 2;
+    const hLm = Lm / 2;
+    const TL: Point = { x: -hLe, y: 0 };
+    const TR: Point = { x: hLe, y: 0 };
+    const BR: Point = { x: hLi, y: B };
+    const BL: Point = { x: -hLi, y: B };
+    const M = 24;
+    const vb = { x: -hLe - M, y: -M, w: Le + 2 * M, h: B + 2 * M };
+    // Angle de coupe (onglet) au coin TR : entre une coupe droite (verticale, référence) et
+    // la coupe radiale réelle (arête TR→BR).
+    const refLen = Math.min(B * 0.5, 40);
+    const square: Point = { x: TR.x, y: TR.y + refLen };
+    const cutLen = Math.hypot(BR.x - TR.x, BR.y - TR.y) || 1;
+    const cut: Point = { x: TR.x + ((BR.x - TR.x) / cutLen) * refLen, y: TR.y + ((BR.y - TR.y) / cutLen) * refLen };
+    const cutArc = shortAngle(TR, square, cut);
+    return (
+      <svg
+        ref={gabaritRef}
+        viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
+        width={vb.w}
+        height={vb.h}
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <rect x={vb.x} y={vb.y} width={vb.w} height={vb.h} fill="#ffffff" />
+        {/* Contour du trapèze (traits de coupe). */}
+        <path
+          d={`M ${TL.x} ${TL.y} L ${TR.x} ${TR.y} L ${BR.x} ${BR.y} L ${BL.x} ${BL.y} Z`}
+          fill="none"
+          stroke="#111111"
+          strokeWidth={0.4}
+        />
+        {/* Médiane Lm (trait d'axe). */}
+        <line
+          x1={-hLm}
+          y1={B / 2}
+          x2={hLm}
+          y2={B / 2}
+          {...lineStyleToSvgProps({ kind: 'centerline', color: '#888888', widthMm: 0.25 })}
+        />
+        {/* Coupe droite de référence (verticale pointillée) au coin TR. */}
+        <line
+          x1={TR.x}
+          y1={TR.y}
+          x2={square.x}
+          y2={square.y}
+          {...lineStyleToSvgProps({ kind: 'dashedShort', color: '#888888', widthMm: 0.2 })}
+        />
+        <LengthCote from={TL} to={TR} offsetMm={-12} label={`Le ${formatLen(Le)}`} sizing={sizing} />
+        <LengthCote from={BL} to={BR} offsetMm={12} label={`Li ${formatLen(Li)}`} sizing={sizing} />
+        <LengthCote from={{ x: -hLe, y: 0 }} to={{ x: -hLe, y: B }} offsetMm={-10} label={`B ${formatLen(B)}`} sizing={sizing} />
+        <LengthCote from={{ x: -hLm, y: B / 2 }} to={{ x: hLm, y: B / 2 }} offsetMm={-6} label={`Lm ${formatLen(Lm)}`} sizing={sizing} />
+        <AngleCote
+          center={TR}
+          startAngleRad={cutArc.start}
+          endAngleRad={cutArc.end}
+          radiusMm={Math.min(B * 0.3, 16)}
+          label={t('gabarit.cutAngle', { v: formatAng(coupeDeg) })}
+          sizing={sizing}
+        />
+      </svg>
+    );
+  }
+
   return (
     <ResultPageLayout title={t('title')} description={t('description')} version={versionInfo}>
       <div className="rt-toolbar">
@@ -529,6 +615,34 @@ export function Arc2PolygoneModulePage() {
               projectName={activeProjectName}
             />
           )}
+
+          {/* Gabarit de coupe 1:1 — type 1 uniquement. */}
+          {type === 1 && (
+            <div className="rt-toolbar" style={{ flexWrap: 'wrap' }}>
+              <label className="rt-field rt-field--inline">
+                <span>{t('gabarit.format')}</span>
+                <select
+                  className="rt-select"
+                  value={gabaritFormat}
+                  onChange={(e) => setGabaritFormat(e.target.value as PdfPageFormat)}
+                >
+                  <option value="a4-portrait">A4 portrait</option>
+                  <option value="a4-landscape">A4 paysage</option>
+                  <option value="a3-portrait">A3 portrait</option>
+                  <option value="a3-landscape">A3 paysage</option>
+                </select>
+              </label>
+              <button type="button" className="rt-button" onClick={() => void handleGabarit()}>
+                {t('gabarit.button')}
+              </button>
+              <p style={{ margin: 0, flexBasis: '100%', color: 'var(--rt-color-text-muted)' }}>{t('gabarit.hint')}</p>
+            </div>
+          )}
+
+          {/* SVG caché du gabarit (1 unité = 1 mm réel), source de l'export pavé 1:1. */}
+          <div aria-hidden style={{ position: 'absolute', left: -99999, top: 0, width: 0, height: 0, overflow: 'hidden' }}>
+            {type === 1 && renderGabarit(outcome.result.Li ?? 0, outcome.result.Le ?? 0, outcome.result.coupeDeg ?? 0)}
+          </div>
         </>
       )}
 

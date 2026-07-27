@@ -77,6 +77,15 @@
       "commentaire": "Commentaire"
     }
   },
+  "gabarit": {
+    "button": "Gabarit de coupe 1:1 (PDF)",
+    "format": "Format du gabarit",
+    "title": "Arc2Poly — gabarit de coupe (type 1) à l'échelle 1:1",
+    "controlLabel": "100 mm — vérifier l'échelle d'impression (100 %, sans « ajuster à la page »)",
+    "tile": "Ligne {r} / Colonne {c} sur {rows}×{cols}",
+    "hint": "Impression à 100 % (échelle réelle). Le gabarit se pave sur plusieurs feuilles si nécessaire ; raboutez aux marques de coin.",
+    "cutAngle": "coupe {v}°"
+  },
   "drawing": {
     "rotule": "rotule B/2",
     "EiMin": "Ei min",

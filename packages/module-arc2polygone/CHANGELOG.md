@@ -86,8 +86,18 @@ La base fonctionnelle de la v0.1 est complète (calcul, UI, dessin, bibliothèqu
 - Base commune : ajout d'un drapeau générique `pageBreakBeforeDrawing` sur `ResultData`
   (PDF + Markdown), consommé par `ExportButtons`.
 
-### À venir
+### Gabarit de coupe 1:1 — type 1 (fait)
 
-- Ultérieur : gabarit de coupe 1:1 imprimable (type 1), pavage multi-pages.
+- Nouveau bouton (type 1 uniquement) : export PDF d'un **gabarit à l'échelle stricte 1:1**
+  du trapèze complet, coté (Li, Lm, Le, B, angle de coupe), avec sélecteur de format
+  (A4/A3, portrait/paysage).
+- **Pavage automatique multi-pages** si le trapèze dépasse le format, avec **marques de
+  raccord** aux coins et un **segment de contrôle de 100 mm** imprimé sur chaque page
+  (vérification que l'imprimante n'a pas mis à l'échelle).
+- Base commune : nouvelle fonction générique `exportTemplateToPdf` (`export/template.ts`)
+  — rastérisation par tuile via un `viewBox` restreint, placement à 1:1, crop marks et
+  segment de contrôle dessinés nativement en jsPDF.
+
+Avec ça, la v0.1 couvre l'intégralité du cahier des charges Arc2Poly.
 - Phase 5 : bibliothèque de modèles (copie figée) + exports PDF/Markdown/PNG.
 - Ultérieur : gabarit de coupe 1:1 imprimable (type 1), pavage multi-pages.
