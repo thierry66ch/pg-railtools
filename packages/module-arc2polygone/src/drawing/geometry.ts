@@ -254,7 +254,7 @@ export function buildArc2PolyDrawing(
   // tronquées (rayon rayInner depuis O, hors cadre) plutôt qu'au centre O lui-même. ---
   const dirLeft = norm(Math.atan2(toDrawing(mpt(Re, -u)).y - centerO.y, toDrawing(mpt(Re, -u)).x - centerO.x));
   const dirRight = norm(Math.atan2(toDrawing(mpt(Re, u)).y - centerO.y, toDrawing(mpt(Re, u)).x - centerO.x));
-  const alphaRadiusMm = dRadius(rayInner);
+  const alphaRadiusMm = dRadius((rayOuter + rayInner) / 2); // mi-longueur des rayons tronqués
   // Choix de l'ordre donnant le petit secteur (α), pas son complément.
   const alphaArc =
     norm(dirRight - dirLeft) <= Math.PI

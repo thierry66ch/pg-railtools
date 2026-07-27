@@ -12,7 +12,6 @@ import {
   ExportButtons,
   LengthCote,
   NumberInput,
-  PointLabel,
   ProjectManager,
   ResultPageLayout,
   ScaleBar,
@@ -278,13 +277,23 @@ export function Arc2PolygoneModulePage() {
                 cy={p.y}
                 r={g.pinRadiusMm}
                 fill="none"
-                {...lineStyleToSvgProps({ kind: 'solid', color: RADIUS_COLORS.Rm, widthMm: 0.18 })}
+                {...lineStyleToSvgProps({ kind: 'dashedShort', color: RADIUS_COLORS.Rm, widthMm: 0.18 })}
               />
               <circle cx={p.x} cy={p.y} r={0.7} fill={RADIUS_COLORS.Rm} />
             </g>
           ))}
-        {g.rotuleLabel && (
-          <PointLabel point={g.rotuleLabel} label={t('drawing.rotule')} directionRad={Math.PI / 4} sizing={sizing} />
+        {g.rotuleLabel && g.pinRadiusMm !== undefined && (
+          <text
+            x={g.rotuleLabel.x}
+            y={g.rotuleLabel.y - g.pinRadiusMm - sizing.gapMm}
+            fontSize={sizing.textSizeMm}
+            fill="#333333"
+            fontFamily="Arial, Helvetica, sans-serif"
+            textAnchor="middle"
+            dominantBaseline="text-after-edge"
+          >
+            {t('drawing.rotule')}
+          </text>
         )}
 
         {/* Cotation de l'angle α au centre. */}
@@ -379,7 +388,7 @@ export function Arc2PolygoneModulePage() {
             />
             <text
               x={arc.labelPoint.x + 2}
-              y={arc.labelPoint.y}
+              y={arc.labelPoint.y + (arc.name === 'Ra' ? sizing.textSizeMm : arc.name === 'Rm' ? -sizing.textSizeMm * 0.35 : 0)}
               fontSize={sizing.textSizeMm}
               fill={arc.color}
               fontFamily="Arial, Helvetica, sans-serif"
