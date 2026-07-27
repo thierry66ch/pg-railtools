@@ -27,4 +27,6 @@ export interface ResultData {
   drawingAlt?: string;
   /** Insère un saut de page (PDF) / séparateur (Markdown) entre le dessin et `tableIntro`/`table`. */
   pageBreakBeforeTable?: boolean;
+  /** Insère un saut de page (PDF) / séparateur (Markdown) AVANT le dessin (après `summaryTable`). */
+  pageBreakBeforeDrawing?: boolean;
 }

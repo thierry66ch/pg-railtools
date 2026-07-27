@@ -44,6 +44,10 @@ export async function resultToMarkdown(
     lines.push(...tableToMarkdownLines(result.summaryTable), '');
   }
 
+  if (options.svg && result.pageBreakBeforeDrawing) {
+    lines.push('---', '');
+  }
+
   if (options.svg) {
     const blob = await svgToPngBlob(options.svg, options.scaleFactor ?? 8);
     const dataUrl = await blobToDataUrl(blob);

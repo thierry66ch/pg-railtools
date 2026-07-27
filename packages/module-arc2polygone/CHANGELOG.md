@@ -69,6 +69,20 @@ Toutes les évolutions notables de ce module sont documentées ici. Versionnemen
 
 La base fonctionnelle de la v0.1 est complète (calcul, UI, dessin, bibliothèque, exports).
 
+### Retours d'essais v0.1 (fait)
+
+- **Dessin** : les rayons-vecteurs (et la cotation de α) sont désormais tronqués à ~2·Lm
+  sous l'enveloppe au lieu d'aller jusqu'au centre O (à ~Ra), qui rendait la mise en page
+  inexploitable. Dessin nettement plus compact.
+- **Type 3** : représentation corrigée — chaque élément a ses **deux extrémités creuses**
+  (encoches concaves de rayon B/2), l'articulation se faisant autour d'un pin commun
+  dessiné à chaque pivot (conforme au croquis), au lieu d'un profil en « stade » convexe.
+- **Exports PDF / Markdown** : les données de base (type, Ra, B, Lm, β, jeu) et les
+  résultats sont désormais placés **avant** le dessin, avec un **saut de page avant le
+  dessin**. Les données de base, auparavant absentes, sont incluses.
+- Base commune : ajout d'un drapeau générique `pageBreakBeforeDrawing` sur `ResultData`
+  (PDF + Markdown), consommé par `ExportButtons`.
+
 ### À venir
 
 - Ultérieur : gabarit de coupe 1:1 imprimable (type 1), pavage multi-pages.

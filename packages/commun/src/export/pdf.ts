@@ -45,6 +45,8 @@ export interface PdfExportOptions {
   table?: ResultTable;
   /** Insère un saut de page entre le dessin et `tableIntro`/`table`. */
   pageBreakBeforeTable?: boolean;
+  /** Insère un saut de page AVANT le dessin (après `summaryTable`). */
+  pageBreakBeforeDrawing?: boolean;
 }
 
 const MARGIN_MM = 10;
@@ -179,6 +181,11 @@ export async function exportElementToPdfFile(
 
   if (options.summaryTable && options.summaryTable.rows.length > 0) {
     cursorY = drawTable(pdf, options.summaryTable, MARGIN_MM, cursorY, contentWidth) + 6;
+  }
+
+  if (options.svg && svgSize && options.pageBreakBeforeDrawing) {
+    pdf.addPage();
+    cursorY = MARGIN_MM;
   }
 
   if (options.svg && svgSize) {

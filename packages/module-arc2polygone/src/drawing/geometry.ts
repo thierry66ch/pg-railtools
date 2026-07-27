@@ -31,10 +31,12 @@ export interface Arc2PolyDrawing {
   /** Cotation de l'angle α au centre. */
   alphaArc: { center: Point; radiusMm: number; startAngleRad: number; endAngleRad: number };
   /** Directions (rad, repère dessin) des joints −u et +u depuis O (pour placer le libellé α). */
-  /** Point remarquable : pivots de rotule (type 3) en mm de dessin, sinon vide. */
+  /** Pivots de rotule (type 3), en mm de dessin — centres des pins d'articulation. */
   pivots: Point[];
-  /** Cercle de rotule illustratif (type 3) : centre + rayon en mm de dessin. */
-  rotule?: { center: Point; radiusMm: number };
+  /** Rayon (mm de dessin) des pins de rotule dessinés à chaque pivot (type 3). */
+  pinRadiusMm?: number;
+  /** Ancrage du libellé « rotule B/2 » (type 3), en mm de dessin. */
+  rotuleLabel?: Point;
   /** Angle rentrant (types 2 et 3) : sommet + directions des deux arêtes, en mm de dessin. */
   rentrant?: { vertex: Point; a: Point; b: Point };
   /** Ouverture O (type 2) : segment entre les deux angles extérieurs voisins d'un joint. */
@@ -56,8 +58,6 @@ const ANGLE_REF_LEN_MM = 16;
 const SCALE_BAR_EXTRA_MM = 26;
 /** Dimensions cible (mm de dessin) du mode d'échelle "fit". */
 const FIT_TARGET_MM = { width: 240, height: 260 };
-/** Rayon (mm de dessin) de l'arc de cotation de α, près de O. */
-const ALPHA_ARC_RADIUS_MM = 42;
 
 export const RADIUS_COLORS = {
   Ra: '#1f5f8b', // bleu
@@ -82,10 +82,14 @@ export function buildArc2PolyDrawing(
   result: Arc2PolyResult,
   Ra: number,
   B: number,
+  Lm: number,
   drawingScale: DrawingScale,
   showOverhangs: boolean,
 ): Arc2PolyDrawing {
   const { u, Rm, Ri, Re } = result;
+  // Les rayons-vecteurs (et la cotation de α) sont tronqués à ~2·Lm sous l'enveloppe :
+  // représenter jusqu'au centre O (à ~Ra) rend la mise en page inexploitable (retour user).
+  const rayInner = Math.max(Re - 2 * Lm, Re * 0.08);
   // Point modèle à rayon r et angle θ (depuis la verticale, positif à droite), y vers le bas.
   const mpt = (r: number, theta: number): Point => ({ x: r * Math.sin(theta), y: -r * Math.cos(theta) });
 
@@ -100,7 +104,6 @@ export function buildArc2PolyDrawing(
   // --- Contours réels par type (en coordonnées modèle) ---
   const elementModelPaths: Point[][] = [];
   const arcsInPath: Array<{ i: number; sweep: 0 | 1; rMm: number }[]> = [];
-  const pivotsModel: Point[] = [];
 
   for (const [thetaL, thetaR] of elementBounds) {
     if (type === 1) {
@@ -127,10 +130,11 @@ export function buildArc2PolyDrawing(
       ]);
       arcsInPath.push([]);
     } else {
-      // Bordure : stade (rectangle + 2 demi-cercles B/2) autour de la corde pivot→pivot (sur Rm).
+      // Bordure : rectangle Lm×B dont LES DEUX extrémités sont CREUSES (encoches concaves
+      // de rayon B/2 centrées sur les pivots), l'articulation se faisant autour d'un pin
+      // commun à chaque joint (cf. croquis). Les arcs bombent vers l'intérieur (sweep 0).
       const pL = mpt(Rm, thetaL);
       const pR = mpt(Rm, thetaR);
-      pivotsModel.push(pL, pR);
       const dx = pR.x - pL.x;
       const dy = pR.y - pL.y;
       const len = Math.hypot(dx, dy) || 1;
@@ -138,27 +142,30 @@ export function buildArc2PolyDrawing(
       const py = dx / len;
       const h = B / 2;
       elementModelPaths.push([
-        { x: pL.x + h * px, y: pL.y + h * py }, // P1
-        { x: pR.x + h * px, y: pR.y + h * py }, // P2 (cap autour de pR jusqu'à P3)
-        { x: pR.x - h * px, y: pR.y - h * py }, // P3
-        { x: pL.x - h * px, y: pL.y - h * py }, // P4 (cap autour de pL jusqu'à P1)
+        { x: pL.x + h * px, y: pL.y + h * py }, // P1 = LT
+        { x: pR.x + h * px, y: pR.y + h * py }, // P2 = RT (encoche concave autour de pR → P3)
+        { x: pR.x - h * px, y: pR.y - h * py }, // P3 = RB
+        { x: pL.x - h * px, y: pL.y - h * py }, // P4 = LB (encoche concave autour de pL → P1)
       ]);
       arcsInPath.push([
-        { i: 1, sweep: 1, rMm: h }, // arc entre P2 et P3
-        { i: 3, sweep: 1, rMm: h }, // arc entre P4 et P1
+        { i: 1, sweep: 0, rMm: h }, // encoche concave à l'extrémité droite (P2→P3)
+        { i: 3, sweep: 0, rMm: h }, // encoche concave à l'extrémité gauche (P4→P1)
       ]);
     }
   }
 
-  // --- Boîte englobante (modèle) : O, coins d'éléments, extrêmes des arcs de rayon ---
+  // --- Boîte englobante (modèle) : coins d'éléments, extrêmes des arcs de rayon, et les
+  // extrémités TRONQUÉES des rayons-vecteurs (le centre O n'est PAS inclus). ---
   const pad = 0.5 * u;
   const thetaMin = -3 * u - pad;
   const thetaMax = 3 * u + pad;
-  const bboxPts: Point[] = [{ x: 0, y: 0 }, mpt(Re, 0)];
+  const bboxPts: Point[] = [mpt(Re, 0)];
   for (const poly of elementModelPaths) bboxPts.push(...poly);
   for (const r of [Ri, Re]) {
     bboxPts.push(mpt(r, thetaMin), mpt(r, thetaMax));
   }
+  // Extrémités tronquées des rayons (bas du dessin).
+  bboxPts.push(mpt(rayInner, thetaMin), mpt(rayInner, thetaMax), mpt(rayInner, 0));
   const minX = Math.min(...bboxPts.map((p) => p.x));
   const maxX = Math.max(...bboxPts.map((p) => p.x));
   const minY = Math.min(...bboxPts.map((p) => p.y));
@@ -222,19 +229,24 @@ export function buildArc2PolyDrawing(
     arcSpec(Ri, RADIUS_COLORS.Ri, 'Ri'),
   ];
 
-  // --- Rayons-vecteurs O → joints (légèrement au-delà de Re) ---
-  const centerO = toDrawing({ x: 0, y: 0 });
-  const rayEnd = Re + (Re - Ri) * 0.2;
-  const jointRays = jointThetas.map((theta) => ({ from: centerO, to: toDrawing(mpt(rayEnd, theta)) }));
+  // --- Rayons-vecteurs vers O, TRONQUÉS : de l'enveloppe extérieure à ~2·Lm en dessous. ---
+  const centerO = toDrawing({ x: 0, y: 0 }); // hors cadre (bas), sert d'ancre à la cotation de α
+  const rayOuter = Re + (Re - Ri) * 0.15;
+  const jointRays = jointThetas.map((theta) => ({
+    from: toDrawing(mpt(rayOuter, theta)),
+    to: toDrawing(mpt(rayInner, theta)),
+  }));
 
-  // --- Cotation de α au centre : arc entre les rayons −u et +u ---
+  // --- Cotation de α : arc entre les rayons −u et +u, tracé au niveau des extrémités
+  // tronquées (rayon rayInner depuis O, hors cadre) plutôt qu'au centre O lui-même. ---
   const dirLeft = norm(Math.atan2(toDrawing(mpt(Re, -u)).y - centerO.y, toDrawing(mpt(Re, -u)).x - centerO.x));
   const dirRight = norm(Math.atan2(toDrawing(mpt(Re, u)).y - centerO.y, toDrawing(mpt(Re, u)).x - centerO.x));
+  const alphaRadiusMm = dRadius(rayInner);
   // Choix de l'ordre donnant le petit secteur (α), pas son complément.
   const alphaArc =
     norm(dirRight - dirLeft) <= Math.PI
-      ? { center: centerO, radiusMm: ALPHA_ARC_RADIUS_MM, startAngleRad: dirLeft, endAngleRad: dirRight }
-      : { center: centerO, radiusMm: ALPHA_ARC_RADIUS_MM, startAngleRad: dirRight, endAngleRad: dirLeft };
+      ? { center: centerO, radiusMm: alphaRadiusMm, startAngleRad: dirLeft, endAngleRad: dirRight }
+      : { center: centerO, radiusMm: alphaRadiusMm, startAngleRad: dirRight, endAngleRad: dirLeft };
 
   const drawing: Arc2PolyDrawing = {
     elementPaths,
@@ -242,7 +254,8 @@ export function buildArc2PolyDrawing(
     jointRays,
     radiusArcs,
     alphaArc,
-    pivots: pivotsModel.map(toDrawing),
+    pivots: type === 3 ? jointThetas.map((theta) => toDrawing(mpt(Rm, theta))) : [],
+    pinRadiusMm: type === 3 ? dRadius(B / 2) : undefined,
     overhangs: [],
     resolvedScale,
     drawingWidth: modelToDrawing(modelWidth, resolvedScale),
@@ -305,8 +318,8 @@ export function buildArc2PolyDrawing(
   }
 
   if (type === 3) {
-    // Cercle de rotule illustratif au pivot du joint +u.
-    drawing.rotule = { center: toDrawing(mpt(Rm, u)), radiusMm: dRadius(B / 2) };
+    // Ancre du libellé « rotule B/2 » au pivot du joint +u.
+    drawing.rotuleLabel = toDrawing(mpt(Rm, u));
   }
 
   // --- Cotes de débord (best-effort) ---

@@ -146,7 +146,7 @@ export function Arc2PolygoneModulePage() {
       { labelKey: 'EeMax', value: formatLen(r.EeMax), given: false },
       { labelKey: 'n', value: String(r.n), given: false },
     );
-    drawing = buildArc2PolyDrawing(type, r, Ra, B, drawingScale, showOverhangCotes);
+    drawing = buildArc2PolyDrawing(type, r, Ra, B, Lm, drawingScale, showOverhangCotes);
   }
 
   const overhangValue: Record<'EiMin' | 'EiMax' | 'EeMin' | 'EeMax', number> = outcome.ok
@@ -167,15 +167,32 @@ export function Arc2PolygoneModulePage() {
         })
     : undefined;
 
+  // Export : données de base (saisies, en gras) PUIS résultats calculés, le tout AVANT le
+  // dessin, avec un saut de page avant le dessin (retour utilisateur). Les valeurs saisies
+  // déjà présentes en base (Ra, et Lm au type 1) sont exclues des résultats pour ne pas
+  // dupliquer.
+  const baseDataRows: Array<[string, string]> = [
+    [t('type.label'), t(`type.t${type}Short`)],
+    [t('form.Ra'), formatLen(Ra)],
+    [t('form.B'), formatLen(B)],
+    [type === 3 ? t('form.LmRotule') : t('form.Lm'), formatLen(Lm)],
+    [t('form.beta'), formatAng(beta)],
+    ...(type === 3 ? [[t('form.j'), formatLen(j)] as [string, string]] : []),
+  ];
+  const resultRowsForExport = rows.filter((row) => !row.given);
   const resultData: ResultData | undefined = outcome.ok
     ? {
         title: t('title'),
         drawingAlt: t('title'),
-        table: {
+        summaryTable: {
           headers: [t('result.designation'), t('result.value')],
-          rows: rows.map((row) => [t(`result.${row.labelKey}`), row.value]),
-          boldCells: rows.map((row) => [false, row.given]),
+          rows: [...baseDataRows, ...resultRowsForExport.map((row) => [t(`result.${row.labelKey}`), row.value])],
+          boldCells: [
+            ...baseDataRows.map(() => [false, true]),
+            ...resultRowsForExport.map(() => [false, false]),
+          ],
         },
+        pageBreakBeforeDrawing: true,
         notes: residualNote ? [residualNote] : undefined,
       }
     : undefined;
@@ -273,21 +290,22 @@ export function Arc2PolygoneModulePage() {
           <path key={`el${i}`} d={d} fill="#dbe7f3" fillOpacity={0.85} stroke="#33536e" strokeWidth={0.4} />
         ))}
 
-        {/* Type 3 : pivots + cercle de rotule illustratif. */}
-        {g.pivots.map((p, i) => (
-          <circle key={`piv${i}`} cx={p.x} cy={p.y} r={0.8} fill={RADIUS_COLORS.Rm} />
-        ))}
-        {g.rotule && (
-          <>
-            <circle
-              cx={g.rotule.center.x}
-              cy={g.rotule.center.y}
-              r={g.rotule.radiusMm}
-              fill="none"
-              {...lineStyleToSvgProps({ kind: 'solid', color: RADIUS_COLORS.Rm, widthMm: 0.3 })}
-            />
-            <PointLabel point={g.rotule.center} label={t('drawing.rotule')} directionRad={Math.PI / 4} sizing={sizing} />
-          </>
+        {/* Type 3 : pins de rotule (cercle B/2) à chaque pivot + point central. */}
+        {g.pinRadiusMm !== undefined &&
+          g.pivots.map((p, i) => (
+            <g key={`pin${i}`}>
+              <circle
+                cx={p.x}
+                cy={p.y}
+                r={g.pinRadiusMm}
+                fill="#ffffff"
+                {...lineStyleToSvgProps({ kind: 'solid', color: RADIUS_COLORS.Rm, widthMm: 0.3 })}
+              />
+              <circle cx={p.x} cy={p.y} r={0.8} fill={RADIUS_COLORS.Rm} />
+            </g>
+          ))}
+        {g.rotuleLabel && (
+          <PointLabel point={g.rotuleLabel} label={t('drawing.rotule')} directionRad={Math.PI / 4} sizing={sizing} />
         )}
 
         {/* Cotation de l'angle α au centre. */}

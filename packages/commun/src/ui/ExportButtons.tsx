@@ -65,6 +65,7 @@ export function ExportButtons({
         tableIntro: resultData.tableIntro,
         table: resultData.table,
         pageBreakBeforeTable: resultData.pageBreakBeforeTable,
+        pageBreakBeforeDrawing: resultData.pageBreakBeforeDrawing,
         svg: getSvgElement?.() ?? undefined,
         cartouche: {
           appName: APP_NAME,
