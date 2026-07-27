@@ -285,9 +285,9 @@ export function Arc2PolygoneModulePage() {
           </g>
         ))}
 
-        {/* Contours réels des 3 éléments. */}
+        {/* Contours réels des éléments (type 3 : bande évidée aux sockets, règle evenodd). */}
         {g.elementPaths.map((d, i) => (
-          <path key={`el${i}`} d={d} fill="#dbe7f3" fillOpacity={0.85} stroke="#33536e" strokeWidth={0.4} />
+          <path key={`el${i}`} d={d} fill="#dbe7f3" fillOpacity={0.85} fillRule="evenodd" stroke="#33536e" strokeWidth={0.4} />
         ))}
 
         {/* Type 3 : pins de rotule (cercle B/2) à chaque pivot + point central. */}
@@ -298,7 +298,7 @@ export function Arc2PolygoneModulePage() {
                 cx={p.x}
                 cy={p.y}
                 r={g.pinRadiusMm}
-                fill="#ffffff"
+                fill="#f0d2d2"
                 {...lineStyleToSvgProps({ kind: 'solid', color: RADIUS_COLORS.Rm, widthMm: 0.3 })}
               />
               <circle cx={p.x} cy={p.y} r={0.8} fill={RADIUS_COLORS.Rm} />

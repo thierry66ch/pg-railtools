@@ -129,29 +129,38 @@ export function buildArc2PolyDrawing(
         { x: icL.x + B * n.x, y: icL.y + B * n.y },
       ]);
       arcsInPath.push([]);
-    } else {
-      // Bordure : rectangle Lm×B dont LES DEUX extrémités sont CREUSES (encoches concaves
-      // de rayon B/2 centrées sur les pivots), l'articulation se faisant autour d'un pin
-      // commun à chaque joint (cf. croquis). Les arcs bombent vers l'intérieur (sweep 0).
-      const pL = mpt(Rm, thetaL);
-      const pR = mpt(Rm, thetaR);
-      const dx = pR.x - pL.x;
-      const dy = pR.y - pL.y;
-      const len = Math.hypot(dx, dy) || 1;
-      const px = -dy / len; // perpendiculaire unitaire
-      const py = dx / len;
-      const h = B / 2;
-      elementModelPaths.push([
-        { x: pL.x + h * px, y: pL.y + h * py }, // P1 = LT
-        { x: pR.x + h * px, y: pR.y + h * py }, // P2 = RT (encoche concave autour de pR → P3)
-        { x: pR.x - h * px, y: pR.y - h * py }, // P3 = RB
-        { x: pL.x - h * px, y: pL.y - h * py }, // P4 = LB (encoche concave autour de pL → P1)
-      ]);
-      arcsInPath.push([
-        { i: 1, sweep: 0, rMm: h }, // encoche concave à l'extrémité droite (P2→P3)
-        { i: 3, sweep: 0, rMm: h }, // encoche concave à l'extrémité gauche (P4→P1)
-      ]);
     }
+    // Type 3 : traité hors boucle (bande unique, ci-dessous).
+  }
+
+  // --- Type 3 : UNE bande unique (segments droits entre pivots) dont les sockets sont
+  // ÉVIDÉS aux pivots par des cercles B/2 (fillRule evenodd). Des éléments remplis qui se
+  // chevauchent ne pourraient pas laisser voir les encoches (le voisin les remplit) ; en
+  // évidant la bande, les éléments apparaissent séparés, à extrémités creuses, chaque
+  // socket accueillant le pin d'articulation (cf. croquis). ---
+  const type3PivotsModel: Point[] = [];
+  if (type === 3) {
+    const h = B / 2;
+    const P = jointThetas.map((t) => mpt(Rm, t));
+    type3PivotsModel.push(...P);
+    const uvec = (a: Point, b: Point): Point => {
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const l = Math.hypot(dx, dy) || 1;
+      return { x: dx / l, y: dy / l };
+    };
+    const top: Point[] = [];
+    const bot: Point[] = [];
+    for (let k = 0; k < P.length - 1; k++) {
+      const a = P[k]!;
+      const b = P[k + 1]!;
+      const d = uvec(a, b);
+      const perp = { x: -d.y, y: d.x };
+      top.push({ x: a.x + h * perp.x, y: a.y + h * perp.y }, { x: b.x + h * perp.x, y: b.y + h * perp.y });
+      bot.push({ x: a.x - h * perp.x, y: a.y - h * perp.y }, { x: b.x - h * perp.x, y: b.y - h * perp.y });
+    }
+    elementModelPaths.push([...top, ...bot.reverse()]);
+    arcsInPath.push([]);
   }
 
   // --- Boîte englobante (modèle) : coins d'éléments, extrêmes des arcs de rayon, et les
@@ -166,6 +175,10 @@ export function buildArc2PolyDrawing(
   }
   // Extrémités tronquées des rayons (bas du dessin).
   bboxPts.push(mpt(rayInner, thetaMin), mpt(rayInner, thetaMax), mpt(rayInner, 0));
+  // Sockets évidés dépassant aux pivots d'extrémité (type 3).
+  for (const p of type3PivotsModel) {
+    bboxPts.push({ x: p.x - B / 2, y: p.y - B / 2 }, { x: p.x + B / 2, y: p.y + B / 2 });
+  }
   const minX = Math.min(...bboxPts.map((p) => p.x));
   const maxX = Math.max(...bboxPts.map((p) => p.x));
   const minY = Math.min(...bboxPts.map((p) => p.y));
@@ -204,6 +217,18 @@ export function buildArc2PolyDrawing(
     }
     return d + ' Z';
   });
+
+  // Type 3 : évider les sockets circulaires (rayon B/2) aux pivots dans le path de la bande
+  // (sous-chemins circulaires, rendus en fillRule "evenodd" → trous).
+  if (type === 3 && elementPaths[0]) {
+    const r = dRadius(B / 2);
+    let holes = '';
+    for (const p of type3PivotsModel) {
+      const c = toDrawing(p);
+      holes += ` M ${c.x + r} ${c.y} A ${r} ${r} 0 1 1 ${c.x - r} ${c.y} A ${r} ${r} 0 1 1 ${c.x + r} ${c.y} Z`;
+    }
+    elementPaths[0] += holes;
+  }
 
   // --- Arcs des 4 rayons (polylignes échantillonnées) ---
   const SAMPLES = 40;

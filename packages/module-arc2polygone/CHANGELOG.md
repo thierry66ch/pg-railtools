@@ -77,6 +77,9 @@ La base fonctionnelle de la v0.1 est complète (calcul, UI, dessin, bibliothèqu
 - **Type 3** : représentation corrigée — chaque élément a ses **deux extrémités creuses**
   (encoches concaves de rayon B/2), l'articulation se faisant autour d'un pin commun
   dessiné à chaque pivot (conforme au croquis), au lieu d'un profil en « stade » convexe.
+  Rendu comme **une bande unique évidée** aux sockets (cercles B/2 en `fillRule="evenodd"`) :
+  des éléments remplis qui se chevauchent ne pouvaient pas laisser voir les encoches (le
+  voisin les remplissait) ; l'évidement sépare visuellement les éléments et loge chaque pin.
 - **Exports PDF / Markdown** : les données de base (type, Ra, B, Lm, β, jeu) et les
   résultats sont désormais placés **avant** le dessin, avec un **saut de page avant le
   dessin**. Les données de base, auparavant absentes, sont incluses.
